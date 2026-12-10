@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script>
   // ★ 老師只需要改這一行：貼上 Apps Script「網頁應用程式網址」（以 /exec 結尾）
-  const API = 'https://script.google.com/macros/s/AKfycbwshavaeMoyWsIHECE7xQYsxWMK4_HE-oGg0-NcQCSUUACutJcc3-w3iOiNYcUw8kjPvA/exec';
+  const API = '請貼上網址';
 </script>
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -101,16 +101,20 @@ app.addEventListener('click',function(e){
   var b=e.target.closest('button,a');if(!b)return;var d=b.dataset;
   if(b.id==='editMe'){e.preventDefault();view='me';render();return}
   if(b.id==='saveMe'){
-    var nm=document.getElementById('nm').value.trim(),sid=document.getElementById('sid').value.trim(),mg=document.getElementById('mg').value;
+    var nm=document.getElementById('nm').value.trim(),sid=document.getElementById('sid').value.replace(/\s+/g,'').toUpperCase(),mg=document.getElementById('mg').value;
     if(!nm||!sid||!mg){toast('請填寫姓名、學號並選擇組別');return}
     var changed=sid!==me.sid;me={name:nm,sid:sid,group:mg};try{localStorage.setItem('pe-me',JSON.stringify(me))}catch(x){}
     view='list';if(changed)done={};render();loadDone();return}
-  if(d.g){cur=d.g;draft={s:ITEMS.map(function(){return null}),best:''};view='form';render();scrollTo(0,0);return}
+  if(d.g){cur=d.g;draft={s:ITEMS.map(function(){return null}),best:''};view='form';try{history.pushState({f:1},'')}catch(x){}render();scrollTo(0,0);return}
   var y=scrollY;
   if(d.n){draft.s[+d.i]=+d.n;render();scrollTo(0,y);return}
   if(d.best!=null){draft.best=d.best;render();scrollTo(0,y);return}
 });
-document.getElementById('back').onclick=function(){view='list';render();scrollTo(0,0)};
+function toList(){view='list';render();scrollTo(0,0)}
+// 手機的「上一頁」鍵：在評分頁時回到組別清單，而不是離開網站
+addEventListener('popstate',function(){if(view==='form')toList()});
+function leaveForm(){if(history.state&&history.state.f)history.back();else toList()}
+document.getElementById('back').onclick=leaveForm;
 var send=document.getElementById('send');
 send.onclick=function(){
   if(busy)return;
@@ -119,8 +123,8 @@ send.onclick=function(){
   busy=true;send.disabled=true;send.textContent='送出中…';
   fetch(API,{method:'POST',body:JSON.stringify({name:me.name,sid:me.sid,group:me.group,target:cur,scores:draft.s,best:draft.best})})
   .then(function(r){return r.json()})
-  .then(function(x){if(!x.ok)throw new Error(x.error||'送出失敗');done[cur]=true;toast('已送出 '+cur);view='list';render();scrollTo(0,0)})
-  .catch(function(err){toast(err&&err.message&&err.message!=='Failed to fetch'?err.message:'連線失敗，請再按一次送出')})
+  .then(function(x){if(!x.ok)throw new Error(x.error||'送出失敗');done[cur]=true;toast('已送出 '+cur);leaveForm()})
+  .catch(function(err){toast(err&&err.name==='Error'&&err.message?err.message:'連線失敗，請再按一次送出')})
   .then(function(){busy=false;send.disabled=false;send.textContent='送出評分'});
 };
 if(API.indexOf('https://script.google.com/')!==0){app.innerHTML='<div class="note">網站還沒設定完成：請老師在 index.html 裡貼上 Apps Script 網址。</div>';return}
